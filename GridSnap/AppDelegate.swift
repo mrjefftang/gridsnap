@@ -4,7 +4,7 @@ import ApplicationServices
 
 class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let hotkeyManager = HotkeyManager()
-    private var overlayWindow: OverlayWindow?
+    private var overlayWindows: [OverlayWindow] = []
     private var savedWindowInfo: WindowInfo?
     private var preferencesWindow: NSWindow?
     private var isShowingOverlay = false
@@ -72,7 +72,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func handleHotkey() {
-        if overlayWindow != nil || isShowingOverlay {
+        if !overlayWindows.isEmpty || isShowingOverlay {
             hideOverlay()
             return
         }
@@ -92,42 +92,44 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func showOverlay(for info: WindowInfo) {
         isShowingOverlay = true
         let settings = Settings.shared
-        let overlay = OverlayWindow(screen: info.screen)
 
-        let view = GridOverlayView(
-            appName: info.appName,
-            appIcon: info.appIcon,
-            rows: settings.gridRows,
-            columns: settings.gridColumns,
-            screen: info.screen,
-            onSelection: { [weak self] gridRect in
-                self?.handleSelection(gridRect)
-            },
-            onCancel: { [weak self] in
+        for screen in NSScreen.screens {
+            let overlay = OverlayWindow(screen: screen)
+
+            let view = GridOverlayView(
+                appName: info.appName,
+                appIcon: info.appIcon,
+                rows: settings.gridRows,
+                columns: settings.gridColumns,
+                screen: screen,
+                onSelection: { [weak self] gridRect in
+                    self?.handleSelection(gridRect, targetScreen: screen)
+                },
+                onCancel: { [weak self] in
+                    self?.hideOverlay()
+                }
+            )
+
+            overlay.onCancel = { [weak self] in
                 self?.hideOverlay()
             }
-        )
-
-        overlay.onCancel = { [weak self] in
-            self?.hideOverlay()
+            overlay.contentView = NSHostingView(rootView: view)
+            overlay.show()
+            overlayWindows.append(overlay)
         }
-        overlay.contentView = NSHostingView(rootView: view)
-        overlay.show()
-        overlayWindow = overlay
     }
 
-    private func handleSelection(_ gridRect: GridRect) {
+    private func handleSelection(_ gridRect: GridRect, targetScreen: NSScreen) {
         guard let info = savedWindowInfo else { return }
         let settings = Settings.shared
 
         let targetFrame = WindowManager.calculateTargetFrame(
             gridRect: gridRect,
-            screen: info.screen,
+            screen: targetScreen,
             rows: settings.gridRows,
             columns: settings.gridColumns
         )
 
-        // Capture info before hideOverlay() clears savedWindowInfo
         let windowElement = info.windowElement
         hideOverlay()
 
@@ -143,8 +145,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func hideOverlay() {
-        overlayWindow?.hide()
-        overlayWindow = nil
+        for overlay in overlayWindows {
+            overlay.hide()
+        }
+        overlayWindows.removeAll()
         savedWindowInfo = nil
         isShowingOverlay = false
     }
