@@ -35,9 +35,10 @@ enum WindowManager {
 
         // Force cast is safe — CFGetTypeID confirmed AXUIElement type above
         let windowElement = focusedWindow as! AXUIElement
-        let frame = getWindowFrame(windowElement)
+        let axFrame = getWindowFrame(windowElement)
+        let nsFrame = axRectToNS(axFrame)
 
-        guard let screen = NSScreen.screens.first(where: { $0.frame.intersects(frame) })
+        guard let screen = NSScreen.screens.first(where: { $0.frame.intersects(nsFrame) })
                 ?? NSScreen.main
                 ?? NSScreen.screens.first else {
             return nil
@@ -49,6 +50,15 @@ enum WindowManager {
             windowElement: windowElement,
             screen: screen
         )
+    }
+
+    private static var primaryScreenHeight: CGFloat {
+        NSScreen.screens.first?.frame.height ?? 0
+    }
+
+    static func axRectToNS(_ rect: NSRect) -> NSRect {
+        let h = primaryScreenHeight
+        return NSRect(x: rect.minX, y: h - rect.minY - rect.height, width: rect.width, height: rect.height)
     }
 
     static func getWindowFrame(_ element: AXUIElement) -> NSRect {
@@ -128,10 +138,7 @@ enum WindowManager {
         let cellW = visible.width / CGFloat(columns)
         let cellH = visible.height / CGFloat(rows)
 
-        // AX coordinates: origin top-left of main screen
-        // visibleFrame: origin bottom-left
-        // Convert: AX y = mainScreenHeight - visibleFrame.maxY + row offset
-        let mainHeight = NSScreen.main?.frame.height ?? visible.height
+        let mainHeight = primaryScreenHeight
 
         let x = visible.minX + CGFloat(col) * cellW
         let y = mainHeight - visible.maxY + CGFloat(row) * cellH
