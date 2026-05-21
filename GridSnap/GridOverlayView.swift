@@ -155,6 +155,7 @@ class GridTrackingNSView: NSView {
 
     override var acceptsFirstResponder: Bool { true }
     override var isFlipped: Bool { true } // top-left origin to match grid row 0 at top
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
